@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@nuxt/ui": "4.7.1",
+    "effect": "3.21.2",
     "nuxt": "^4.4.4",
     "tailwindcss": "^4.3.0",
     "typescript": "5.9.3",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@e18e/eslint-plugin": "0.4.1",
+    "@effect/vitest": "0.29.0",
     "@nuxt/test-utils": "4.0.3",
     "@playwright/test": "1.58.2",
     "@types/node": "24.12.0",

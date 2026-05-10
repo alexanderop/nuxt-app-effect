@@ -156,7 +156,15 @@ E2E uses `@nuxt/test-utils/playwright` (not `@playwright/test`) so it gets the `
 - `vite.config.ts` — central Vite+ config (lint rules, fmt rules, staged hooks, vitest projects, `vp run` tasks).
 - `knip.ts` — unused-code config.
 - `.vite-hooks/pre-commit` — runs `vp staged` on changed files (lint-fix + fmt).
+- `patterns/` — short, opinionated guides for non-obvious idioms in this repo (see below).
 - `repos/` — vendored reference source (read-only, see below).
+
+## Patterns
+
+Read the relevant pattern doc **before** writing code in that area. Each doc is paired with a worked example test or module, and the code there is the source of truth — keep both in sync.
+
+- [`patterns/effect-testing.md`](./patterns/effect-testing.md) — how to test code that uses Effect. Covers `Effect.runSync` / `Effect.runPromise`, service mocking via `Layer`, `TestClock` / `TestContext`, `Effect.exit` failure assertions, and `Schema` decoding. Read this before writing any test that imports from `effect`. Companion example: [`test/unit/effect-patterns.test.ts`](./test/unit/effect-patterns.test.ts).
+- [`patterns/effect-todo-tutorial.md`](./patterns/effect-todo-tutorial.md) — end-to-end walkthrough that builds a todo feature with Effect, `@effect/sql` + SQLite, `@effect/opentelemetry`, and `nuxt-auth-utils`. Demonstrates `Model.Class` + `Model.makeRepository`, `Effect.Service` vs `Context.Tag`, `ManagedRuntime`, per-request `Layer.succeed`, and tagged-error → HTTP-status mapping. Read this before adding a new domain feature.
 
 ## Reference repositories
 
@@ -164,3 +172,4 @@ Source-of-truth code for libraries we depend on. Treat as **read-only reference 
 
 - `repos/npmx.dev/` — https://github.com/npmx-dev/npmx.dev.git @ main (squashed)
 - `repos/ui/` — https://github.com/nuxt/ui.git @ v4 (squashed)
+- `repos/effect/` — https://github.com/Effect-TS/effect.git @ main (squashed)
