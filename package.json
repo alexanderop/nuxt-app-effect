@@ -24,6 +24,7 @@
     "test:unit": "vp test --project unit"
   },
   "dependencies": {
+    "@effect/sql": "0.51.1",
     "@nuxt/ui": "4.7.1",
     "effect": "3.21.2",
     "nuxt": "^4.4.4",
