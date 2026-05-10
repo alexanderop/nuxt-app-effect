@@ -136,6 +136,7 @@ export default defineConfig({
       'test-results/**',
       '.lighthouseci/**',
       'repos/**',
+      '.claude/**',
     ],
   },
   fmt: {
