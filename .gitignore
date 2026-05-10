@@ -6,6 +6,10 @@
 .cache
 dist
 
+# SQLite database files (data/ directory is kept via .gitkeep)
+data/*
+!data/.gitkeep
+
 # Node dependencies
 node_modules
 .pnpm-store
