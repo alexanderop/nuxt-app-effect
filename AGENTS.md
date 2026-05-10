@@ -165,6 +165,7 @@ Read the relevant pattern doc **before** writing code in that area. Each doc is 
 
 - [`patterns/effect-testing.md`](./patterns/effect-testing.md) — how to test code that uses Effect. Covers `Effect.runSync` / `Effect.runPromise`, service mocking via `Layer`, `TestClock` / `TestContext`, `Effect.exit` failure assertions, and `Schema` decoding. Read this before writing any test that imports from `effect`. Companion example: [`test/unit/effect-patterns.test.ts`](./test/unit/effect-patterns.test.ts).
 - [`patterns/effect-todo-tutorial.md`](./patterns/effect-todo-tutorial.md) — end-to-end walkthrough that builds a todo feature with Effect, `@effect/sql` + SQLite, `@effect/opentelemetry`, and `nuxt-auth-utils`. Demonstrates `Model.Class` + `Model.makeRepository`, `Effect.Service` vs `Context.Tag`, `ManagedRuntime`, per-request `Layer.succeed`, and tagged-error → HTTP-status mapping. Read this before adding a new domain feature.
+- [`patterns/agent-browser.md`](./patterns/agent-browser.md) — how to verify your own UI changes end-to-end with the `agent-browser` CLI. **Always run `agent-browser --help` first** to discover commands instead of guessing, then drive the dev server in a real browser before reporting any UI/page/route/component change as done. Read this before touching anything under `app/` or any server route the UI consumes.
 
 ## Reference repositories
 

@@ -6,6 +6,7 @@ Step-by-step guide for building a small but production-shaped feature in **this*
 - CRUD for per-user todos persisted in SQLite via `@effect/sql`.
 - Every workflow and SQL query traced with OpenTelemetry, exported to the terminal.
 - All domain logic in `shared/` so it unit-tests with no Nuxt context (per [`effect-testing.md`](./effect-testing.md)).
+- A polished UI built from `@nuxt/ui` v4 primitives (`UAuthForm`, `UForm`, `UCard`, `UEmpty`, `useToast`) instead of hand-rolled markup.
 
 Time budget: ~45 minutes if you copy-paste, ~2 hours if you read the [`repos/effect/`](../repos/effect/) source as you go (recommended).
 
@@ -75,6 +76,17 @@ export default {
   modules: ['@nuxt/ui', 'nuxt-auth-utils'],
   // …rest unchanged
 } satisfies NuxtConfig
+```
+
+Wrap the app in `<UApp />`. This is **required** for `useToast`, programmatic overlays (`useOverlay`), and the global toaster host — there is no separate `<UToaster />` to mount yourself. Update [`app/app.vue`](../app/app.vue):
+
+```vue
+<template>
+  <UApp>
+    <NuxtRouteAnnouncer />
+    <NuxtPage />
+  </UApp>
+</template>
 ```
 
 Create `.env` (or `.env.local`) at the project root:
@@ -517,7 +529,48 @@ export default defineNuxtPlugin(() => {
 
 > **Distributed traces (browser → server) need `traceparent` propagation.** With `$fetch` it's manual; with `@effect/platform/HttpClient` it's automatic. Skip this for the tutorial — you'll see two separate traces for now, which is enough to verify telemetry is wired.
 
-## Step 11 — Vue layer
+## Step 11 — Vue layer with Nuxt UI
+
+We lean on `@nuxt/ui` v4 here for two reasons: it gives us accessibility, dark mode, and validation wiring for free; and it keeps `<script setup>` focused on data flow instead of markup. The components used in this step:
+
+| Concern                       | Component / composable                                                                                                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Login page shell + submit btn | [`UAuthForm`](../repos/ui/src/runtime/components/AuthForm.vue) inside [`UPageCard`](../repos/ui/src/runtime/components/PageCard.vue)                                                                                                              |
+| Add-todo input + submit       | [`UForm`](../repos/ui/src/runtime/components/Form.vue) + [`UFormField`](../repos/ui/src/runtime/components/FormField.vue) + [`UInput`](../repos/ui/src/runtime/components/Input.vue) + [`UButton`](../repos/ui/src/runtime/components/Button.vue) |
+| Empty state                   | [`UEmpty`](../repos/ui/src/runtime/components/Empty.vue)                                                                                                                                                                                          |
+| Container + header            | [`UCard`](../repos/ui/src/runtime/components/Card.vue)                                                                                                                                                                                            |
+| Toggle done                   | [`UCheckbox`](../repos/ui/src/runtime/components/Checkbox.vue)                                                                                                                                                                                    |
+| Success / error feedback      | [`useToast`](../repos/ui/src/runtime/composables/useToast.ts) (needs `<UApp />` from Step 2)                                                                                                                                                      |
+| Loading button states         | `UButton` with `loading-auto` (auto-tracks the submit promise)                                                                                                                                                                                    |
+
+### Bridging effect/Schema to `UForm.validate`
+
+`UForm`'s `schema` prop only accepts libraries with [Standard Schema](https://github.com/standard-schema/standard-schema) integration (Valibot, Zod, Yup, Joi, Superstruct). Effect's `Schema` is not on that list. For this repo, use the `validate` prop, which takes a function returning `FormError[]` (`{ name?: string; message: string }[]`). `ParseResult.ArrayFormatter` already returns issues in that shape — one `.map` away.
+
+**Create [`shared/effect/form.ts`](../shared/effect/form.ts):**
+
+```ts
+import type { FormError } from '@nuxt/ui'
+import { Either, ParseResult, Schema } from 'effect'
+
+export const validateWithSchema =
+  <A, I>(schema: Schema.Schema<A, I>) =>
+  (state: unknown): FormError[] => {
+    const result = Schema.decodeUnknownEither(schema, { errors: 'all' })(state)
+    return Either.match(result, {
+      onLeft: error =>
+        ParseResult.ArrayFormatter.formatErrorSync(error).map(issue => ({
+          name: issue.path.join('.'),
+          message: issue.message,
+        })),
+      onRight: () => [],
+    })
+  }
+```
+
+This stays in `shared/` — it's pure, framework-free, and unit-testable per [`effect-testing.md`](./effect-testing.md).
+
+### Files
 
 **Create [`app/middleware/auth.ts`](../app/middleware/auth.ts):**
 
@@ -532,33 +585,60 @@ export default defineNuxtRouteMiddleware(() => {
 
 ```vue
 <script setup lang="ts">
-const email = ref('')
-const password = ref('')
-const error = ref<string | null>(null)
-const { fetch: refreshSession } = useUserSession()
+import { Schema } from 'effect'
+import type { FormSubmitEvent } from '@nuxt/ui'
+import { validateWithSchema } from '~~/shared/effect/form'
 
-const submit = async () => {
-  error.value = null
+const Login = Schema.Struct({
+  email: Schema.NonEmptyTrimmedString.pipe(Schema.pattern(/.+@.+\..+/)),
+  password: Schema.NonEmptyTrimmedString,
+})
+type LoginInput = typeof Login.Type
+
+const { fetch: refreshSession } = useUserSession()
+const toast = useToast()
+
+const fields = [
+  {
+    name: 'email',
+    type: 'email' as const,
+    label: 'Email',
+    placeholder: 'you@example.com',
+    required: true,
+  },
+  { name: 'password', type: 'password' as const, label: 'Password', required: true },
+]
+
+const onSubmit = async (event: FormSubmitEvent<LoginInput>) => {
   try {
-    await $fetch('/api/auth/login', {
-      method: 'POST',
-      body: { email: email.value, password: password.value },
-    })
+    await $fetch('/api/auth/login', { method: 'POST', body: event.data })
     await refreshSession()
     await navigateTo('/')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'login failed'
+    toast.add({
+      title: 'Sign-in failed',
+      description: e instanceof Error ? e.message : 'unknown error',
+      color: 'error',
+      icon: 'i-lucide-x',
+    })
   }
 }
 </script>
 
 <template>
-  <form class="max-w-sm mx-auto p-6 space-y-3" @submit.prevent="submit">
-    <UInput v-model="email" type="email" placeholder="email" />
-    <UInput v-model="password" type="password" placeholder="password" />
-    <UButton type="submit">sign in</UButton>
-    <p v-if="error" class="text-red-500 text-sm">{{ error }}</p>
-  </form>
+  <UPageCard
+    title="Sign in"
+    description="Use the demo credentials from your .env"
+    icon="i-lucide-log-in"
+    class="max-w-md mx-auto mt-16"
+  >
+    <UAuthForm
+      :fields="fields"
+      :validate="validateWithSchema(Login)"
+      :submit="{ label: 'Sign in', loadingAuto: true, block: true }"
+      @submit="onSubmit"
+    />
+  </UPageCard>
 </template>
 ```
 
@@ -566,6 +646,10 @@ const submit = async () => {
 
 ```vue
 <script setup lang="ts">
+import { Schema } from 'effect'
+import type { FormSubmitEvent } from '@nuxt/ui'
+import { validateWithSchema } from '~~/shared/effect/form'
+
 definePageMeta({ middleware: ['auth'] })
 
 interface TodoDto {
@@ -574,14 +658,20 @@ interface TodoDto {
   completedAt: string | null
 }
 
-const { data, refresh } = await useFetch<TodoDto[]>('/api/todos')
-const newTitle = ref('')
+const NewTodo = Schema.Struct({
+  title: Schema.NonEmptyTrimmedString.pipe(Schema.maxLength(280)),
+})
+type NewTodo = typeof NewTodo.Type
 
-const add = async () => {
-  if (!newTitle.value.trim()) return
-  await $fetch('/api/todos', { method: 'POST', body: { title: newTitle.value } })
-  newTitle.value = ''
+const toast = useToast()
+const { data: todos, refresh } = await useFetch<TodoDto[]>('/api/todos', { default: () => [] })
+const state = reactive<Partial<NewTodo>>({ title: '' })
+
+const add = async (event: FormSubmitEvent<NewTodo>) => {
+  await $fetch('/api/todos', { method: 'POST', body: event.data })
+  state.title = ''
   await refresh()
+  toast.add({ title: 'Todo added', icon: 'i-lucide-check', color: 'success' })
 }
 
 const complete = async (id: number) => {
@@ -591,28 +681,53 @@ const complete = async (id: number) => {
 </script>
 
 <template>
-  <div class="max-w-xl mx-auto p-6 space-y-4">
-    <form class="flex gap-2" @submit.prevent="add">
-      <UInput v-model="newTitle" placeholder="add a todo" class="flex-1" />
-      <UButton type="submit">add</UButton>
-    </form>
-    <ul class="space-y-2">
-      <li v-for="todo in data ?? []" :key="todo.id" class="flex items-center gap-2">
+  <UCard
+    title="Your todos"
+    description="One trace per request, traced end-to-end."
+    class="max-w-xl mx-auto mt-12"
+  >
+    <UForm
+      :state="state"
+      :validate="validateWithSchema(NewTodo)"
+      class="flex gap-2 mb-4"
+      @submit="add"
+    >
+      <UFormField name="title" class="flex-1">
+        <UInput v-model="state.title" placeholder="add a todo" class="w-full" />
+      </UFormField>
+      <UButton type="submit" icon="i-lucide-plus" label="Add" loading-auto />
+    </UForm>
+
+    <UEmpty
+      v-if="(todos ?? []).length === 0"
+      icon="i-lucide-list-todo"
+      title="No todos yet"
+      description="Add your first task above."
+    />
+
+    <ul v-else class="space-y-2">
+      <li v-for="todo in todos" :key="todo.id" class="flex items-center gap-2">
         <UCheckbox
           :model-value="!!todo.completedAt"
           :disabled="!!todo.completedAt"
           @update:model-value="complete(todo.id)"
         />
-        <span :class="{ 'line-through opacity-60': todo.completedAt }">
-          {{ todo.title }}
-        </span>
+        <span :class="{ 'line-through opacity-60': todo.completedAt }">{{ todo.title }}</span>
       </li>
     </ul>
-  </div>
+  </UCard>
 </template>
 ```
 
-The Vue layer stays vanilla. We don't reach for Effect in `<script setup>` — `$fetch` + `useFetch` is the simpler path, and the Effect work happens server-side where it belongs.
+Things to notice:
+
+- **No manual `pending` ref.** `loading-auto` on `UButton` (and `loadingAuto: true` on `UAuthForm`'s `submit` prop) toggles the spinner while the submit promise is in flight. One less piece of state to forget to reset on error.
+- **`UFormField name="title"` is the wire** between the schema and the visible error. `validateWithSchema` returns `{ name: 'title', message: '...' }`; `UForm` routes that to the matching `UFormField`. Field names must match the schema keys exactly (use dot notation for nested).
+- **Toasts replace the `<p class="text-red-500">` pattern.** They're SSR-safe, max 5 visible at a time, and don't require any layout plumbing because `<UApp />` provides the host. Use `color: 'success' | 'error'` plus a `lucide` icon for consistent feedback.
+- **`UAuthForm` derives its state from `fields`** — no `ref('')` per input, no manual `<UInput v-model>` wiring. Field shape: `{ name, type, label, placeholder?, required?, ... }`. `type` accepts `'email' | 'password' | 'text' | 'checkbox' | 'select' | 'otp'` and any other `<input type>`.
+- **The Vue layer stays vanilla Effect-free.** We use `effect/Schema` for input validation only (because we already know it from server code) — no `Effect.runPromise` in components. The `effect` runtime stays out of the client bundle's hot path; only `Schema` ships, which tree-shakes to a few kB.
+
+> **Don't reach for `UForm`'s `schema` prop with effect/Schema.** It's typed against Standard Schema and effect/Schema doesn't implement that interface. Use `validate` (as above) and you get the same UX with no shim.
 
 ## Step 12 — tests
 
