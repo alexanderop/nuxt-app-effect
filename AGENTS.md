@@ -22,3 +22,4 @@ This is a Nuxt 4 app using `@nuxt/ui` (v4) and Tailwind CSS v4. Package manager 
 Source-of-truth code for libraries we depend on. Treat as **read-only reference material** — do not edit files under `repos/`. When asked about a library listed below, explore its source here first instead of guessing or relying on training data.
 
 - `repos/npmx.dev/` — https://github.com/npmx-dev/npmx.dev.git @ main (squashed)
+- `repos/ui/` — https://github.com/nuxt/ui.git @ v4 (squashed)
