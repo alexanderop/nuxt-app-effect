@@ -4,5 +4,5 @@ import type { NuxtConfig } from 'nuxt/schema'
 export default {
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', 'nuxt-auth-utils'],
 } satisfies NuxtConfig
