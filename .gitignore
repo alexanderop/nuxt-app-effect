@@ -8,6 +8,7 @@ dist
 
 # Node dependencies
 node_modules
+.pnpm-store
 
 # Logs
 logs
@@ -22,3 +23,14 @@ logs
 .env
 .env.*
 !.env.example
+
+# Testing
+coverage/
+test-results/
+playwright-report/
+
+# Lighthouse
+.lighthouseci
+
+# Deploy targets
+.vercel

@@ -1,0 +1,12 @@
+repos/
+.nuxt/
+.output/
+.data/
+.nitro/
+.cache/
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.lighthouseci/

@@ -1,13 +1,27 @@
 {
   "name": "nuxt-app",
-  "type": "module",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "nuxt build",
+    "build:test": "TEST=1 vp run build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
+    "knip:fix": "knip --fix",
+    "lint:fix": "vp lint --fix && vp fmt",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare && vp config",
+    "start:playwright:webserver": "TEST=1 vp run preview --port 5678",
+    "test": "vp test",
+    "test:a11y": "vp run build:test && LIGHTHOUSE_COLOR_MODE=dark vp run test:a11y:prebuilt && LIGHTHOUSE_COLOR_MODE=light vp run test:a11y:prebuilt",
+    "test:a11y:prebuilt": "./scripts/lighthouse.sh",
+    "test:browser": "vp run build:test && vp run test:browser:prebuilt",
+    "test:browser:prebuilt": "playwright test",
+    "test:browser:ui": "vp run build:test && vp run test:browser:prebuilt --ui",
+    "test:browser:update": "vp run build:test && vp run test:browser:prebuilt --update-snapshots",
+    "test:nuxt": "vp test --project nuxt",
+    "test:types": "nuxt prepare && vue-tsc -b --noEmit",
+    "test:unit": "vp test --project unit"
   },
   "dependencies": {
     "@nuxt/ui": "4.7.1",
@@ -16,5 +30,23 @@
     "typescript": "5.9.3",
     "vue": "^3.5.33",
     "vue-router": "^5.0.6"
-  }
+  },
+  "devDependencies": {
+    "@e18e/eslint-plugin": "0.4.1",
+    "@nuxt/test-utils": "4.0.3",
+    "@playwright/test": "1.58.2",
+    "@types/node": "24.12.0",
+    "@vitest/coverage-v8": "4.1.5",
+    "@vue/test-utils": "2.4.6",
+    "axe-core": "4.11.1",
+    "eslint-plugin-regexp": "3.1.0",
+    "knip": "6.0.5",
+    "vite-plus": "0.1.20",
+    "vitest": "npm:@voidzero-dev/vite-plus-test@0.1.20",
+    "vue-tsc": "3.2.6"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.32.1"
 }
